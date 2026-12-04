@@ -1,10 +1,9 @@
 """
 The file that holds the Team class.
 """
+from typing import Optional, List, Dict, Any
 
-from typing import Optional
-
-from sqlalchemy import ForeignKey
+from sqlalchemy import ForeignKey, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
@@ -110,6 +109,47 @@ class Team(Base):
             list[Athlete]: the athletes on the roster
         """
         pass
+
+    @staticmethod
+    def lookup_team_details(session, team_name: str, year: Optional[int] = None) -> List[Dict[str, Any]]:
+        """Looks up teams case-insensitively by name, ensuring they have a valid roster.
+
+        Args:
+            session (Session): The database session.
+            team_name (str): Name of the team to search for.
+            year (int, optional): Optional year filter.
+
+        Returns:
+            list[dict]: A list of dictionaries containing team details, coaches, and roster.
+        """
+        # Case-insensitive search using func.lower()
+        query = session.query(Team).filter(func.lower(Team.name) == team_name.strip().lower())
+        
+        if year is not None:
+            query = query.filter(Team.year == year)
+            
+        teams = query.all()
+        results = []
+
+        for team in teams:
+            # Retrieve roster via athlete_games relationship
+            roster = [ag.athlete for ag in team.athlete_games]
+            
+            # Acceptance Criteria: Teams must have a valid roster
+            if not roster:
+                continue
+                
+            results.append({
+                "team_id": team.team_id,
+                "name": team.name,
+                "coaches": team.coaches,
+                "season": team.season,
+                "year": team.year,
+                "gender": team.gender,
+                "roster": roster
+            })
+            
+        return results
 
     def __repr__(self):
         return f"Team({self.team_id}, {self.name}, {self.season} {self.year})"
