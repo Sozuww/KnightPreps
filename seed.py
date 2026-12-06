@@ -14,7 +14,12 @@ from models import School, Team, Game, AthleteGame, Athlete
 init_db()
 
 # ---------- School ----------
-menlo = School(name="Menlo School", city="Atherton")
+menlo = School(
+    name="Menlo School",
+    city="Atherton",
+    username="Menlo",
+    password="knights",
+)
 session.add(menlo)
 
 # ---------- Teams ----------
