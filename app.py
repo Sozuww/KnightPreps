@@ -149,13 +149,25 @@ class App:
         while True:
             print("\n--- Menlo Sports App ---")
             print("1. Look up a team")
-            print("2. Exit")
+            print("2. Add game")
+            print("3. Edit game")
+            print("4. Delete game")
+            print("5. View scores")
+            print("6. Exit")
             
-            choice = input("Select an option (1-2): ").strip()
+            choice = input("Select an option (1-6): ").strip()
             
             if choice == "1":
                 self.prompt_team_lookup(session)
             elif choice == "2":
+                self.prompt_add_game(session)
+            elif choice == "3":
+                self.prompt_edit_game(session)
+            elif choice == "4":
+                self.prompt_delete_game(session)
+            elif choice == "5":
+                self.prompt_view_scores(session)
+            elif choice == "6":
                 print("Goodbye!")
                 break
             else:
