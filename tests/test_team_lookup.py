@@ -1,32 +1,4 @@
-import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-from database import Base
-from models import School, Team, Athlete, AthleteGame
-
-@pytest.fixture
-def db_session():
-    """Sets up an in-memory SQLite database session for testing."""
-    engine = create_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = Session(engine)
-    
-    # Seed test data
-    school = School(name="Menlo School", city="Atherton")
-    session.add(school)
-    
-    coach_str = "Todd Smith (Head Coach)"
-    team = Team(school=school, name="Varsity Football", coaches=coach_str, season="Fall", year=2026, gender="Boys")
-    session.add(team)
-    
-    athlete = Athlete(name="Jordan Lee", grade=11, gender="M")
-    session.add(athlete)
-    
-    session.add(AthleteGame(athlete=athlete, team=team))
-    session.commit()
-    
-    yield session
-    session.close()
+from models import School, Team
 
 def test_lookup_team_case_insensitive(db_session):
     """Test that team lookup is case-insensitive ('varsity football' vs 'Varsity Football')."""
