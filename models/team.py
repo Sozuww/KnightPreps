@@ -1,6 +1,7 @@
 """
 The file that holds the Team class.
 """
+from datetime import date as date_type
 from typing import Optional, List, Dict, Any
 
 from sqlalchemy import ForeignKey, func
@@ -27,6 +28,7 @@ class Team(Base):
     # Team has many AthleteGames
     athlete_games: Mapped[list["AthleteGame"]] = relationship(back_populates="team")
 
+    @staticmethod
     def add_game_schedule(session, team_id: int, date: str, location: str, opponent: Optional[str] = None):
         """Adds a future game or an event to the team's schedule
 
@@ -40,7 +42,69 @@ class Team(Base):
         Returns:
             Game: the game that was created
         """
-        pass
+        from models.game import Game
+
+        # Check the team and every user-supplied value before changing the session.
+        team = session.get(Team, team_id)
+        if team is None:
+            raise ValueError("Team does not exist.")
+        if not date or not date.strip():
+            raise ValueError("Date cannot be empty.")
+        if not location or not location.strip():
+            raise ValueError("Location cannot be empty.")
+        try:
+            # Parsing also rejects impossible calendar dates, not just malformed strings.
+            date_type.fromisoformat(date.strip())
+        except ValueError as error:
+            raise ValueError("Date must use YYYY-MM-DD format.") from error
+
+        # Build and persist the game once its inputs are valid.
+        game = Game(
+            team=team,
+            date=date.strip(),
+            location=location.strip(),
+            opponent=opponent.strip() if opponent else None,
+            score=None,
+        )
+        session.add(game)
+        session.commit()
+        return game
+
+    @staticmethod
+    def edit_game(session, game_id: int, date: str, location: str, opponent: Optional[str] = None):
+        """Updates an existing game in a team's schedule."""
+        from models.game import Game
+
+        game = session.get(Game, game_id)
+        if game is None:
+            raise ValueError("Game does not exist.")
+        if not date or not date.strip():
+            raise ValueError("Date cannot be empty.")
+        if not location or not location.strip():
+            raise ValueError("Location cannot be empty.")
+        try:
+            date_type.fromisoformat(date.strip())
+        except ValueError as error:
+            raise ValueError("Date must use YYYY-MM-DD format.") from error
+
+        game.date = date.strip()
+        game.location = location.strip()
+        game.opponent = opponent.strip() if opponent else None
+        session.commit()
+        return game
+
+    @staticmethod
+    def delete_game(session, game_id: int):
+        """Deletes an existing game from a team's schedule."""
+        from models.game import Game
+
+        game = session.get(Game, game_id)
+        if game is None:
+            raise ValueError("Game does not exist.")
+
+        session.delete(game)
+        session.commit()
+        return game
 
     def view_schedule(session, team_id: int, year: int):
         """Retrieves the schedule for a team for a given year

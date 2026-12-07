@@ -113,6 +113,54 @@ class App:
                 print(f"   - {athlete.name} (Grade: {athlete.grade})")
             print(f"========================================")
 
+    def prompt_add_game(self, session):
+        """Create a future game for a team."""
+        print("\n--- Add Game ---")
+        try:
+            team_id = int(input("Team ID: ").strip())
+            date = input("Date (YYYY-MM-DD): ").strip()
+            location = input("Location: ").strip()
+            opponent = input("Opponent (optional): ").strip()
+            game = Team.add_game_schedule(
+                session,
+                team_id,
+                date,
+                location,
+                opponent or None,
+            )
+            print(f"Game added: {game.opponent or 'TBD'} on {game.date} at {game.location}.")
+        except (ValueError, TypeError):
+            print("Could not add game. Check the team ID and entered values.")
+
+    def prompt_edit_game(self, session):
+        """Edit an existing game."""
+        print("\n--- Edit Game ---")
+        try:
+            game_id = int(input("Game ID: ").strip())
+            date = input("Date (YYYY-MM-DD): ").strip()
+            location = input("Location: ").strip()
+            opponent = input("Opponent (optional): ").strip()
+            game = Team.edit_game(
+                session,
+                game_id,
+                date,
+                location,
+                opponent or None,
+            )
+            print(f"Game updated: {game.opponent or 'TBD'} on {game.date} at {game.location}.")
+        except (ValueError, TypeError):
+            print("Could not update game. Check the game ID and entered values.")
+
+    def prompt_delete_game(self, session):
+        """Delete an existing game."""
+        print("\n--- Delete Game ---")
+        try:
+            game_id = int(input("Game ID: ").strip())
+            game = Team.delete_game(session, game_id)
+            print(f"Game deleted: {game.opponent or 'TBD'} on {game.date}.")
+        except (ValueError, TypeError):
+            print("Could not delete game. Check the game ID.")
+
     def main_menu(self, session):
         """Main application loop."""
         while True:
@@ -124,13 +172,22 @@ class App:
         while True:
             print("\n--- Menlo Sports App ---")
             print("1. Look up a team")
-            print("2. Exit")
+            print("2. Add game")
+            print("3. Edit game")
+            print("4. Delete game")
+            print("5. Exit")
             
-            choice = input("Select an option (1-2): ").strip()
+            choice = input("Select an option (1-5): ").strip()
             
             if choice == "1":
                 self.prompt_team_lookup(session)
             elif choice == "2":
+                self.prompt_add_game(session)
+            elif choice == "3":
+                self.prompt_edit_game(session)
+            elif choice == "4":
+                self.prompt_delete_game(session)
+            elif choice == "5":
                 print("Goodbye!")
                 break
             else:
