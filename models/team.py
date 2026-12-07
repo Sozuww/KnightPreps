@@ -44,6 +44,7 @@ class Team(Base):
         """
         from models.game import Game
 
+        # Validate the team and schedule details before writing anything.
         team = session.get(Team, team_id)
         if team is None:
             raise ValueError("Team does not exist.")
@@ -56,6 +57,7 @@ class Team(Base):
         except ValueError as error:
             raise ValueError("Date must use YYYY-MM-DD format.") from error
 
+        # Build and persist the game once its inputs are valid.
         game = Game(
             team=team,
             date=date.strip(),
