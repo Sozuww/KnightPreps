@@ -113,53 +113,30 @@ class App:
                 print(f"   - {athlete.name} (Grade: {athlete.grade})")
             print(f"========================================")
 
-    def prompt_add_game(self, session):
-        """Create a future game for a team."""
-        print("\n--- Add Game ---")
+
+    def prompt_view_scores(self, session):
+        """CLI prompt to view game scores for a team in a specific year."""
+        print("\n--- View Team Scores ---")
         try:
+            # Gather team ID and year from user input.
             team_id = int(input("Team ID: ").strip())
-            date = input("Date (YYYY-MM-DD): ").strip()
-            location = input("Location: ").strip()
-            opponent = input("Opponent (optional): ").strip()
-            game = Team.add_game_schedule(
-                session,
-                team_id,
-                date,
-                location,
-                opponent or None,
-            )
-            print(f"Game added: {game.opponent or 'TBD'} on {game.date} at {game.location}.")
-        except (ValueError, TypeError):
-            print("Could not add game. Check the team ID and entered values.")
+            year = int(input("Year (e.g., 2026): ").strip())
 
-    def prompt_edit_game(self, session):
-        """Edit an existing game."""
-        print("\n--- Edit Game ---")
-        try:
-            game_id = int(input("Game ID: ").strip())
-            date = input("Date (YYYY-MM-DD): ").strip()
-            location = input("Location: ").strip()
-            opponent = input("Opponent (optional): ").strip()
-            game = Team.edit_game(
-                session,
-                game_id,
-                date,
-                location,
-                opponent or None,
-            )
-            print(f"Game updated: {game.opponent or 'TBD'} on {game.date} at {game.location}.")
-        except (ValueError, TypeError):
-            print("Could not update game. Check the game ID and entered values.")
+            # Retrieve scores using the model method.
+            games = Team.view_scores(session, team_id, year)
 
-    def prompt_delete_game(self, session):
-        """Delete an existing game."""
-        print("\n--- Delete Game ---")
-        try:
-            game_id = int(input("Game ID: ").strip())
-            game = Team.delete_game(session, game_id)
-            print(f"Game deleted: {game.opponent or 'TBD'} on {game.date}.")
-        except (ValueError, TypeError):
-            print("Could not delete game. Check the game ID.")
+            if not games:
+                print(f"\nNo games found for Team ID {team_id} in {year}.")
+                return
+
+            # Display the retrieved scores nicely.
+            print(f"\nScores for Team ID {team_id} ({year}):")
+            for game in games:
+                score_display = game.score if game.score else "Score TBD"
+                print(f"  - Date: {game.date} | vs {game.opponent or 'TBD'} | Location: {game.location} | Score: {score_display}")
+        except (ValueError, TypeError) as e:
+            print(f"Could not view scores. Error: {e}")
+
 
     def main_menu(self, session):
         """Main application loop."""
@@ -172,22 +149,13 @@ class App:
         while True:
             print("\n--- Menlo Sports App ---")
             print("1. Look up a team")
-            print("2. Add game")
-            print("3. Edit game")
-            print("4. Delete game")
-            print("5. Exit")
+            print("2. Exit")
             
-            choice = input("Select an option (1-5): ").strip()
+            choice = input("Select an option (1-2): ").strip()
             
             if choice == "1":
                 self.prompt_team_lookup(session)
             elif choice == "2":
-                self.prompt_add_game(session)
-            elif choice == "3":
-                self.prompt_edit_game(session)
-            elif choice == "4":
-                self.prompt_delete_game(session)
-            elif choice == "5":
                 print("Goodbye!")
                 break
             else:
