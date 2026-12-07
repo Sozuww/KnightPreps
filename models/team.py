@@ -144,7 +144,20 @@ class Team(Base):
         Returns:
             list[Game]: the team's games that year
         """
-        pass
+        from models.game import Game
+
+        # Validate that the team exists before querying.
+        team = session.get(Team, team_id)
+        if team is None:
+            raise ValueError("Team does not exist.")
+
+        # Query and return games matching the team ID and year prefix in the date.
+        year_str = str(year)
+        games = session.query(Game).filter(
+            Game.team_id == team_id,
+            Game.date.like(f"{year_str}%")
+        ).all()
+        return games
 
     def add_player(session, team_id: int, year: int, athlete_id: Optional[int] = None):
         """Adds a player to a team for a specific year
