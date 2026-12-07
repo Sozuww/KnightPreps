@@ -60,15 +60,19 @@ class App:
         Returns:
             bool: True if the user is logged in
         """
+        # Normalize optional and surrounding username input before validation.
         username = "" if username is None else username.strip()
         password = "" if password is None else password
 
+        # Reject missing credentials before querying the database.
         if not username:
             print("Username cannot be empty.")
             return False
         if not password:
             print("Password cannot be empty.")
             return False
+
+        # Use separate checks so username existence and password matching stay testable.
         if not self.check_username(session, username):
             print("Invalid username or password.")
             return False
