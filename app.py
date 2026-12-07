@@ -3,6 +3,8 @@ The file that holds the App class, which
 runs the menus the user interacts with.
 """
 
+from sqlalchemy import func
+
 from database import init_db, session
 from models import School, Team, Game, AthleteGame, Athlete
 
@@ -19,7 +21,12 @@ class App:
         Returns:
             bool: True if the username exists
         """
-        pass
+        if not user_input or not user_input.strip():
+            return False
+
+        return session.query(School).filter(
+            func.lower(School.username) == user_input.strip().lower()
+        ).first() is not None
 
     def check_password(self, session, user_input_username: str, user_input_password: str):
         """Checks to see if the password matches the username that the user entered
@@ -32,7 +39,15 @@ class App:
         Returns:
             bool: True if the password matches the username
         """
-        pass
+        if not user_input_username or not user_input_username.strip():
+            return False
+        if not user_input_password:
+            return False
+
+        school = session.query(School).filter(
+            func.lower(School.username) == user_input_username.strip().lower()
+        ).first()
+        return school is not None and school.password == user_input_password
 
     def login(self, session, username: str, password: str):
         """Authenticates user inputs so that they can get into the school account
@@ -45,7 +60,31 @@ class App:
         Returns:
             bool: True if the user is logged in
         """
-        pass
+        # Normalize optional and surrounding username input before validation.
+        username = "" if username is None else username.strip()
+        password = "" if password is None else password
+
+        # Reject missing credentials before querying the database.
+        if not username:
+            print("Username cannot be empty.")
+            return False
+        if not password:
+            print("Password cannot be empty.")
+            return False
+
+        # Use separate checks so username existence and password matching stay testable.
+        if not self.check_username(session, username):
+            print("Invalid username or password.")
+            return False
+        if not self.check_password(session, username, password):
+            print("Invalid username or password.")
+            return False
+
+        school = session.query(School).filter(
+            func.lower(School.username) == username.lower()
+        ).first()
+        print(f"Welcome, {school.username}!")
+        return True
 
     def prompt_team_lookup(self, session):
         """CLI prompt for looking up a sports team by name and printing details."""
@@ -76,6 +115,12 @@ class App:
 
     def main_menu(self, session):
         """Main application loop."""
+        while True:
+            username = input("Username: ").strip()
+            password = input("Password: ")
+            if self.login(session, username, password):
+                break
+
         while True:
             print("\n--- Menlo Sports App ---")
             print("1. Look up a team")

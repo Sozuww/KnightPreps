@@ -2,6 +2,8 @@
 The file that holds the School class.
 """
 
+from typing import Optional
+
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
@@ -13,6 +15,8 @@ class School(Base):
     school_id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str]
     city: Mapped[str]
+    username: Mapped[Optional[str]] = mapped_column(nullable=True)
+    password: Mapped[Optional[str]] = mapped_column(nullable=True)
 
     # School has many Teams
     teams: Mapped[list["Team"]] = relationship(back_populates="school")
