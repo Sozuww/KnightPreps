@@ -44,7 +44,7 @@ class Team(Base):
         """
         from models.game import Game
 
-        # Validate the team and schedule details before writing anything.
+        # Check the team and every user-supplied value before changing the session.
         team = session.get(Team, team_id)
         if team is None:
             raise ValueError("Team does not exist.")
@@ -53,6 +53,7 @@ class Team(Base):
         if not location or not location.strip():
             raise ValueError("Location cannot be empty.")
         try:
+            # Parsing also rejects impossible calendar dates, not just malformed strings.
             date_type.fromisoformat(date.strip())
         except ValueError as error:
             raise ValueError("Date must use YYYY-MM-DD format.") from error
