@@ -138,6 +138,36 @@ class App:
             print(f"Could not view scores. Error: {e}")
 
 
+    def prompt_enter_score(self, session):
+        """CLI prompt to view a team's games for a year and enter/update a score."""
+        print("\n--- Enter Game Score ---")
+        try:
+            # Gather team ID and year to display matching games first.
+            team_id = int(input("Team ID: ").strip())
+            year = int(input("Year (e.g., 2026): ").strip())
+
+            # Retrieve and display the team's games so the user can see the IDs.
+            games = Team.view_scores(session, team_id, year)
+            if not games:
+                print(f"No games found for Team ID {team_id} in {year}.")
+                return
+
+            print(f"\nGames for Team ID {team_id} in {year}:")
+            for game in games:
+                current_score = game.score if game.score else "TBD"
+                print(f"  [Game ID: {game.game_id}] Date: {game.date} | vs {game.opponent or 'TBD'} | Current Score: {current_score}")
+
+            # Prompt for the specific game ID and the final scores.
+            game_id = int(input("\nEnter the Game ID you want to update: ").strip())
+            home_score = int(input("Home Score: ").strip())
+            away_score = int(input("Away Score: ").strip())
+            
+            # Call backend validation and update methods.
+            updated_game = Team.enter_score(session, game_id, home_score, away_score)
+            print(f"Success! Score updated for Game ID {updated_game.game_id} (vs {updated_game.opponent or 'TBD'}): {updated_game.score}")
+        except (ValueError, TypeError) as e:
+            print(f"Could not enter score. Error: {e}")
+
     def main_menu(self, session):
         """Main application loop."""
         while True:
@@ -152,10 +182,11 @@ class App:
             print("2. Add game")
             print("3. Edit game")
             print("4. Delete game")
-            print("5. View scores")
-            print("6. Exit")
+            print("5. Enter score")
+            print("6. View scores")
+            print("7. Exit")
             
-            choice = input("Select an option (1-6): ").strip()
+            choice = input("Select an option (1-7): ").strip()
             
             if choice == "1":
                 self.prompt_team_lookup(session)
@@ -166,13 +197,14 @@ class App:
             elif choice == "4":
                 self.prompt_delete_game(session)
             elif choice == "5":
-                self.prompt_view_scores(session)
+                self.prompt_enter_score(session)
             elif choice == "6":
+                self.prompt_view_scores(session)
+            elif choice == "7":
                 print("Goodbye!")
                 break
             else:
                 print("Invalid option. Please try again.")
-
 
 if __name__ == "__main__":
     init_db()

@@ -119,19 +119,52 @@ class Team(Base):
         """
         pass
 
+    @staticmethod
+    def add_game_schedule(session, team_id: int, date: str, location: str, opponent: Optional[str] = None):
+        """Adds a future game or an event to the team's schedule"""
+        from models.game import Game
+
+        # Check the team and validate user-supplied values before changing the session.
+        team = session.get(Team, team_id)
+        if team is None:
+            raise ValueError("Team does not exist.")
+        if not date or not date.strip():
+            raise ValueError("Date cannot be empty.")
+        if not location or not location.strip():
+            raise ValueError("Location cannot be empty.")
+        try:
+            date_type.fromisoformat(date.strip())
+        except ValueError as error:
+            raise ValueError("Date must use YYYY-MM-DD format.") from error
+
+        # Build and persist the game with a blank score.
+        game = Game(
+            team=team,
+            date=date.strip(),
+            location=location.strip(),
+            opponent=opponent.strip() if opponent else None,
+            score=None,
+        )
+        session.add(game)
+        session.commit()
+        return game
+
+    @staticmethod
     def enter_score(session, game_id: int, home_score: int, away_score: int):
-        """Enter the final score or update it
+        """Enter the final score or update it for an existing game"""
+        from models.game import Game
 
-        Args:
-            session (Session): the database session
-            game_id (int): id of the game
-            home_score (int): points scored by the home team
-            away_score (int): points scored by the away team
+        # Check if the game exists and validate score values.
+        game = session.get(Game, game_id)
+        if game is None:
+            raise ValueError("Game does not exist.")
+        if home_score < 0 or away_score < 0:
+            raise ValueError("Scores cannot be negative.")
 
-        Returns:
-            Game: the game that was updated
-        """
-        pass
+        # Store the score as a formatted string and persist the changes.
+        game.score = f"{home_score} - {away_score}"
+        session.commit()
+        return game
 
     def view_scores(session, team_id: int, year: int):
         """Retrieve all of the scores for a given year
