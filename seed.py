@@ -114,5 +114,46 @@ for team, roster in [(football_2025, ROSTER_2025), (football_2026, ROSTER_2026)]
         athletes[name].grade = grade
         session.add(AthleteGame(athlete=athletes[name], team=team))
 
+# ---------- Schools (Admins / Program Managers) ----------
+def get_or_create_school(
+    session,
+    name: str,
+    city: str,
+    username: str,
+    password: str,
+    role: str = "user",
+) -> School:
+    """Fetches an existing school by username or creates a new one."""
+    existing = session.query(School).filter(School.username == username).first()
+    if existing is not None:
+        return existing
+    school = School(
+        name=name,
+        city=city,
+        username=username,
+        password=password,
+        role=role,
+    )
+    session.add(school)
+    return school
+
+
+menlo = get_or_create_school(
+    session,
+    name="Menlo School",
+    city="Atherton",
+    username="Menlo",
+    password="knights",
+    role="user",
+)
+menlo_admin = get_or_create_school(
+    session,
+    name="Menlo School",
+    city="Atherton",
+    username="MenloAdmin",
+    password="admin_password",
+    role="admin",
+)
+
 session.commit()
 print("Database seeded!")
