@@ -18,6 +18,8 @@ class Game(Base):
     opponent: Mapped[Optional[str]]
     location: Mapped[str]
     date: Mapped[str]
+    # Start time as 24-hour HH:MM; None until it is announced
+    time: Mapped[Optional[str]]
     score: Mapped[Optional[str]]
 
     # Team plays many Games

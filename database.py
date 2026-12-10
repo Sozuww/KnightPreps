@@ -3,7 +3,7 @@ The file that holds the logic to
 initialize and connect to the database.
 """
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session
 
 # Creates the engine to connect with our database.
@@ -26,3 +26,9 @@ def init_db():
     """
     import models
     Base.metadata.create_all(engine)
+
+    # Databases created before games had a start time need the column added.
+    columns = [column["name"] for column in inspect(engine).get_columns("games")]
+    if "time" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE games ADD COLUMN time VARCHAR"))
