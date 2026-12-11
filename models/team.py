@@ -1,7 +1,7 @@
 """
 The file that holds the Team class.
 """
-from datetime import date as date_type
+from datetime import date as date_type, datetime
 from typing import Optional, List, Dict, Any
 
 from sqlalchemy import ForeignKey, func
@@ -44,8 +44,11 @@ class Team(Base):
             date_type.fromisoformat(date.strip())
         except ValueError as error:
             raise ValueError("Date must use YYYY-MM-DD format.") from error
+        time = Team._clean_time(time)
 
         game.date = date.strip()
+        if time is not None:
+            game.time = time
         game.location = location.strip()
         game.opponent = opponent.strip() if opponent else None
         session.commit()
@@ -64,48 +67,41 @@ class Team(Base):
         session.commit()
         return game
 
-    def view_schedule(session, team_id: int, year: int):
-        """Retrieves the schedule for a team for a given year
+    @staticmethod
+    def _clean_time(time: Optional[str]) -> Optional[str]:
+        """Validates a start time and returns it as HH:MM, or None if blank."""
+        if not time or not time.strip():
+            return None
+        try:
+            return datetime.strptime(time.strip(), "%H:%M").strftime("%H:%M")
+        except ValueError as error:
+            raise ValueError("Time must use 24-hour HH:MM format.") from error
+
+    @staticmethod
+    def view_schedule(session, team_id: int, today: Optional[date_type] = None):
+        """Retrieves a team's upcoming schedule (read-only)
 
         Args:
             session (Session): the database session
             team_id (int): id of the team
-            year (int): year of the schedule
+            today (date, optional): the day the schedule starts from.
+                Defaults to the current date.
 
         Returns:
-            list[Game]: the games on the team's schedule that year
+            list[Game]: the team's games from today onward, soonest first
         """
-        pass
-
-    @staticmethod
-    def add_game_schedule(session, team_id: int, date: str, location: str, opponent: Optional[str] = None):
-        """Adds a future game or an event to the team's schedule"""
         from models.game import Game
 
-        # Check the team and validate user-supplied values before changing the session.
         team = session.get(Team, team_id)
         if team is None:
             raise ValueError("Team does not exist.")
-        if not date or not date.strip():
-            raise ValueError("Date cannot be empty.")
-        if not location or not location.strip():
-            raise ValueError("Location cannot be empty.")
-        try:
-            date_type.fromisoformat(date.strip())
-        except ValueError as error:
-            raise ValueError("Date must use YYYY-MM-DD format.") from error
 
-        # Build and persist the game with a blank score.
-        game = Game(
-            team=team,
-            date=date.strip(),
-            location=location.strip(),
-            opponent=opponent.strip() if opponent else None,
-            score=None,
-        )
-        session.add(game)
-        session.commit()
-        return game
+        # Dates are stored as YYYY-MM-DD, so string order is date order.
+        today = today or date_type.today()
+        return session.query(Game).filter(
+            Game.team_id == team_id,
+            Game.date >= today.isoformat(),
+        ).order_by(Game.date, Game.time).all()
 
     @staticmethod
     def enter_score(session, game_id: int, home_score: int, away_score: int):

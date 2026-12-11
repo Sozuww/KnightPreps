@@ -3,6 +3,8 @@ The file that holds the App class, which
 runs the menus the user interacts with.
 """
 
+from datetime import datetime
+
 from sqlalchemy import func
 
 from database import init_db, session
@@ -118,6 +120,118 @@ class App:
                     print(f"   - {athlete.name} (Grade: {athlete.grade})")
             print(f"========================================")
 
+    def print_schedule(self, games):
+        """Prints a list of upcoming games. Display only, nothing is changed."""
+        print(" Upcoming Schedule:")
+        if not games:
+            print("   No upcoming games scheduled.")
+            return
+        for game in games:
+            # Times are stored as 24-hour HH:MM; show them like "7:00 PM".
+            if game.time:
+                time_display = datetime.strptime(game.time, "%H:%M").strftime("%I:%M %p").lstrip("0")
+            else:
+                time_display = "Time TBD"
+            print(f"   - {game.date} | {time_display} | vs {game.opponent or 'TBD'} | Location: {game.location}")
+
+    def prompt_add_game(self, session):
+        """CLI prompt to add a game to a team's schedule."""
+        print("\n--- Add Game ---")
+        try:
+            # Gather the game details; time and opponent can be left blank.
+            team_id = int(input("Team ID: ").strip())
+            date = input("Date (YYYY-MM-DD): ").strip()
+            time = input("Time (24-hour HH:MM, press Enter if TBD): ").strip()
+            opponent = input("Opponent (press Enter if TBD): ").strip()
+            location = input("Location: ").strip()
+
+            # The model validates the inputs and saves the game.
+            game = Team.add_game_schedule(session, team_id, date, location, opponent, time)
+            print(f"Success! Added game on {game.date} vs {game.opponent or 'TBD'} at {game.location}.")
+        except (ValueError, TypeError) as e:
+            print(f"Could not add game. Error: {e}")
+
+    def print_team_games(self, session, team_id):
+        """Prints every game for a team with its Game ID. Returns False if there are none."""
+        team = session.get(Team, team_id)
+        if team is None:
+            raise ValueError("Team does not exist.")
+        # Sort by date, then time, so the list reads in calendar order.
+        games = sorted(team.games, key=lambda game: (game.date, game.time or ""))
+        if not games:
+            print(f"No games found for Team ID {team_id}.")
+            return False
+
+        print(f"\nGames for {team.name} ({team.season} {team.year}):")
+        for game in games:
+            print(f"  [Game ID: {game.game_id}] {game.date} | {game.time or 'Time TBD'} | vs {game.opponent or 'TBD'} | Location: {game.location}")
+        return True
+
+    def prompt_edit_game(self, session):
+        """CLI prompt to change the details of a game on a team's schedule."""
+        print("\n--- Edit Game ---")
+        try:
+            # Show the team's games first so the user can see the Game IDs.
+            team_id = int(input("Team ID: ").strip())
+            if not self.print_team_games(session, team_id):
+                return
+
+            # Make sure the chosen game belongs to the team that was entered.
+            game_id = int(input("\nEnter the Game ID you want to edit: ").strip())
+            game = session.get(Game, game_id)
+            if game is None or game.team_id != team_id:
+                raise ValueError("Game does not exist for this team.")
+
+            # Pressing Enter keeps the value the game already has.
+            print("Press Enter to keep the current value.")
+            date = input(f"Date (YYYY-MM-DD) [{game.date}]: ").strip() or game.date
+            time = input(f"Time (24-hour HH:MM) [{game.time or 'TBD'}]: ").strip()
+            opponent = input(f"Opponent [{game.opponent or 'TBD'}]: ").strip() or game.opponent
+            location = input(f"Location [{game.location}]: ").strip() or game.location
+
+            game = Team.edit_game(session, game_id, date, location, opponent, time)
+            print(f"Success! Game ID {game.game_id} is now {game.date} vs {game.opponent or 'TBD'} at {game.location}.")
+        except (ValueError, TypeError) as e:
+            print(f"Could not edit game. Error: {e}")
+
+    def prompt_delete_game(self, session):
+        """CLI prompt to remove a game from a team's schedule."""
+        print("\n--- Delete Game ---")
+        try:
+            # Show the team's games first so the user can see the Game IDs.
+            team_id = int(input("Team ID: ").strip())
+            if not self.print_team_games(session, team_id):
+                return
+
+            # Make sure the chosen game belongs to the team that was entered.
+            game_id = int(input("\nEnter the Game ID you want to delete: ").strip())
+            game = session.get(Game, game_id)
+            if game is None or game.team_id != team_id:
+                raise ValueError("Game does not exist for this team.")
+
+            # Deleting cannot be undone, so ask before removing the game.
+            confirm = input(f"Delete the {game.date} game vs {game.opponent or 'TBD'}? (y/n): ").strip().lower()
+            if confirm != "y":
+                print("Game was not deleted.")
+                return
+
+            Team.delete_game(session, game_id)
+            print(f"Success! Deleted Game ID {game_id}.")
+        except (ValueError, TypeError) as e:
+            print(f"Could not delete game. Error: {e}")
+
+    def prompt_view_schedule(self, session):
+        """CLI prompt to view a team's upcoming schedule."""
+        print("\n--- View Team Schedule ---")
+        try:
+            # view_schedule only returns games from today onward.
+            team_id = int(input("Team ID: ").strip())
+            games = Team.view_schedule(session, team_id)
+            team = session.get(Team, team_id)
+            print(f"\n {team.name} ({team.season} {team.year})")
+            self.print_schedule(games)
+        except (ValueError, TypeError) as e:
+            print(f"Could not view schedule. Error: {e}")
 
     def prompt_view_scores(self, session):
         """CLI prompt to view game scores for a team in a specific year."""

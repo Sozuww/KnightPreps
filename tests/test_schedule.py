@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from models import Game, Team
@@ -79,3 +81,47 @@ def test_add_game_rejects_invalid_input(db_session, date, location, message):
 def test_add_game_rejects_unknown_team(db_session):
     with pytest.raises(ValueError, match="Team does not exist"):
         Team.add_game_schedule(db_session, 9999, "2027-01-15", "Home")
+
+
+def test_view_schedule_shows_only_upcoming_games_in_order(db_session):
+    team = db_session.query(Team).first()
+    Team.add_game_schedule(db_session, team.team_id, "2027-01-10", "Home", "Past Opponent")
+    later = Team.add_game_schedule(db_session, team.team_id, "2027-02-01", "Away", "Carlmont", "19:00")
+    sooner = Team.add_game_schedule(db_session, team.team_id, "2027-01-15", "Home", "San Mateo")
+
+    schedule = Team.view_schedule(db_session, team.team_id, today=date(2027, 1, 15))
+
+    assert schedule == [sooner, later]
+    assert schedule[1].opponent == "Carlmont"
+    assert schedule[1].date == "2027-02-01"
+    assert schedule[1].time == "19:00"
+    assert schedule[1].location == "Away"
+    assert schedule[0].time is None
+
+
+
+def test_edit_game_changes_time_only_when_given(db_session):
+    team = db_session.query(Team).first()
+    game = Team.add_game_schedule(db_session, team.team_id, "2027-01-15", "Home", "Carlmont", "19:00")
+
+    Team.edit_game(db_session, game.game_id, "2027-01-16", "Away", "Carlmont")
+    assert game.time == "19:00"
+
+    Team.edit_game(db_session, game.game_id, "2027-01-16", "Away", "Carlmont", "18:30")
+    assert game.time == "18:30"
+
+
+def test_deleted_game_leaves_the_schedule(db_session):
+    team = db_session.query(Team).first()
+    game = Team.add_game_schedule(db_session, team.team_id, "2027-01-15", "Home", "Carlmont")
+
+    Team.delete_game(db_session, game.game_id)
+
+    assert Team.view_schedule(db_session, team.team_id, today=date(2027, 1, 1)) == []
+
+
+def test_edit_and_delete_reject_unknown_game(db_session):
+    with pytest.raises(ValueError, match="Game does not exist"):
+        Team.edit_game(db_session, 9999, "2027-01-15", "Home")
+    with pytest.raises(ValueError, match="Game does not exist"):
+        Team.delete_game(db_session, 9999)
