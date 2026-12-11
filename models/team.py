@@ -29,8 +29,58 @@ class Team(Base):
     athlete_games: Mapped[list["AthleteGame"]] = relationship(back_populates="team")
 
     @staticmethod
-    def edit_game(session, game_id: int, date: str, location: str, opponent: Optional[str] = None):
-        """Updates an existing game in a team's schedule."""
+    def add_game_schedule(session, team_id: int, date: str, location: str,
+                          opponent: Optional[str] = None, time: Optional[str] = None):
+        """Adds a future game or an event to the team's schedule
+
+        Args:
+            session (Session): the database session
+            team_id (int): id of the team the game is for
+            date (str): date of the game
+            location (str): where the game is played
+            opponent (str, optional): who the team is playing. Defaults to None.
+            time (str, optional): start time in 24-hour HH:MM format. Defaults to None.
+
+        Returns:
+            Game: the game that was created
+        """
+        from models.game import Game
+
+        # Check the team and every user-supplied value before changing the session.
+        team = session.get(Team, team_id)
+        if team is None:
+            raise ValueError("Team does not exist.")
+        if not date or not date.strip():
+            raise ValueError("Date cannot be empty.")
+        if not location or not location.strip():
+            raise ValueError("Location cannot be empty.")
+        try:
+            # Parsing also rejects impossible calendar dates, not just malformed strings.
+            date_type.fromisoformat(date.strip())
+        except ValueError as error:
+            raise ValueError("Date must use YYYY-MM-DD format.") from error
+        time = Team._clean_time(time)
+
+        # Build and persist the game once its inputs are valid.
+        game = Game(
+            team=team,
+            date=date.strip(),
+            time=time,
+            location=location.strip(),
+            opponent=opponent.strip() if opponent else None,
+            score=None,
+        )
+        session.add(game)
+        session.commit()
+        return game
+
+    @staticmethod
+    def edit_game(session, game_id: int, date: str, location: str,
+                  opponent: Optional[str] = None, time: Optional[str] = None):
+        """Updates an existing game in a team's schedule.
+
+        The start time is only changed when a new one is given.
+        """
         from models.game import Game
 
         game = session.get(Game, game_id)
