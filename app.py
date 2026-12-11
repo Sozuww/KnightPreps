@@ -85,6 +85,8 @@ class App:
         school = session.query(School).filter(
             func.lower(School.username) == username.lower()
         ).first()
+        # Store the authenticated school so manager actions know who is logged in.
+        self.current_school = school
         print(f"Welcome, {school.username}!")
         return True
 
@@ -92,7 +94,7 @@ class App:
         """CLI prompt for looking up a sports team by name and printing details."""
         print("\n--- Team Lookup ---")
         team_name = input("Enter team name (e.g., Varsity Football): ").strip()
-        
+
         year_input = input("Enter year (optional, press Enter to skip): ").strip()
         year = int(year_input) if year_input.isdigit() else None
 
@@ -100,7 +102,7 @@ class App:
         results = Team.lookup_team_details(session, team_name, year=year)
 
         if not results:
-            print(f"\nNo active teams found matching '{team_name}' with a valid roster.")
+            print(f"\nNo teams found matching '{team_name}'.")
             return
 
         # Print team information, coaches, and roster
@@ -111,11 +113,11 @@ class App:
             print(f" Coaches: {team_data['coaches']}")
             print(f"----------------------------------------")
             print(f" Roster ({len(team_data['roster'])} players):")
-            for athlete in team_data['roster']:
-                print(f"   - {athlete.name} (Grade: {athlete.grade})")
-            print(f"----------------------------------------")
-            # Show the team's upcoming games on its page as well.
-            self.print_schedule(Team.view_schedule(session, team_data['team_id']))
+            if not team_data['roster']:
+                print("   (No players added yet)")
+            else:
+                for athlete in team_data['roster']:
+                    print(f"   - {athlete.name} (Grade: {athlete.grade})")
             print(f"========================================")
 
     def print_schedule(self, games):
@@ -285,6 +287,72 @@ class App:
         except (ValueError, TypeError) as e:
             print(f"Could not enter score. Error: {e}")
 
+    def prompt_add_team(self, session):
+        """Prompts the user to create a new team for the logged-in school
+
+        Args:
+            session (Session): the database session
+
+        Returns:
+            Team: the team that was created, or None if creation failed
+        """
+        print("\n--- Add Team ---")
+        try:
+            # Ensure a program manager is logged in before creating a team.
+            school = getattr(self, "current_school", None)
+            if school is None:
+                raise ValueError("You must be logged in as a program manager.")
+            if (getattr(school, "role", "user") or "user").lower() != "admin":
+                raise ValueError("Access denied: only program managers (admin) can add a team.")
+
+            # Let the user choose between adding a specific year or creating a new sport/program.
+            print("1. Add a team for a specific year")
+            print("2. Create a new sport / program for a year")
+            mode = input("Select mode (1 or 2): ").strip()
+            if mode not in ("1", "2"):
+                raise ValueError("Mode must be 1 or 2.")
+
+            # Gather required team details and validate that year is a number.
+            name = input("Sport / Team Name (e.g., Softball): ").strip()
+            coaches = input("Coach Name(s): ").strip()
+            season = input("Season (e.g., Spring): ").strip()
+            year_raw = input("Year (YYYY): ").strip()
+            if not year_raw.isdigit():
+                raise ValueError("Year must be a valid number.")
+            year = int(year_raw)
+
+            # Allow defaults or pressing Enter to add roster players later.
+            gender = input("Gender (press Enter for Coed): ").strip() or "Coed"
+            roster_raw = input("Existing Athlete IDs comma-separated (press Enter to skip): ").strip()
+
+            # Parse optional comma-separated athlete IDs into integers.
+            athlete_ids = None
+            if roster_raw:
+                athlete_ids = []
+                for token in roster_raw.split(","):
+                    part = token.strip()
+                    if not part.isdigit():
+                        raise ValueError("Athlete IDs must be whole numbers.")
+                    athlete_ids.append(int(part))
+
+            # Create the team through the logged-in school and report the result.
+            team = school.create_team(
+                session=session,
+                name=name,
+                coaches=coaches,
+                season=season,
+                year=year,
+                gender=gender,
+                athlete_ids=athlete_ids,
+            )
+            print(f"Success! Added {team.name} ({team.season} {team.year}, ID: {team.team_id}).")
+            return team
+        except (ValueError, TypeError) as e:
+            print(f"Could not add team. Error: {e}")
+            return None
+
+
+        
     def main_menu(self, session):
         """Main application loop."""
         while True:
@@ -301,7 +369,7 @@ class App:
             print("4. Delete game")
             print("5. Enter score")
             print("6. View scores")
-            print("7. View schedule")
+            print("7. Add team")
             print("8. Exit")
             
             choice = input("Select an option (1-8): ").strip()
@@ -319,7 +387,7 @@ class App:
             elif choice == "6":
                 self.prompt_view_scores(session)
             elif choice == "7":
-                self.prompt_view_schedule(session)
+                self.prompt_add_team(session)
             elif choice == "8":
                 print("Goodbye!")
                 break

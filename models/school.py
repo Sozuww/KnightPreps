@@ -17,24 +17,55 @@ class School(Base):
     city: Mapped[str]
     username: Mapped[Optional[str]] = mapped_column(nullable=True)
     password: Mapped[Optional[str]] = mapped_column(nullable=True)
+    role: Mapped[str] = mapped_column(default="user")
 
     # School has many Teams
     teams: Mapped[list["Team"]] = relationship(back_populates="school")
 
-    def create_team(self, session, name: str, coach: str, season: str, year: int):
+    def create_team(
+        self,
+        session,
+        name: str,
+        coaches: str,
+        season: str,
+        year: int,
+        gender: str = "Coed",
+        athlete_ids: Optional[list[int]] = None,
+    ):
         """Adds a new sports team to the database that the user creates
 
         Args:
             session (Session): the database session
             name (str): name of the team
-            coach (str): name of the team's coach
+            coaches (str): name of the team's coach
             season (str): season the team plays in
             year (int): year the team plays in
+            gender (str): team gender category
+            athlete_ids (list[int], optional): athlete IDs to add to the roster
 
         Returns:
             Team: the team that was created
         """
-        pass
+        from models.team import Team
+
+        school = session.get(type(self), self.school_id)
+        if school is None:
+            raise ValueError("School account does not exist.")
+
+        # Only program managers/admins can create new teams.
+        if (school.role or "user").lower() != "admin":
+            raise ValueError("Only program managers (admin) can create a team.")
+
+        return Team.create_team(
+            session=session,
+            school=school,
+            name=name,
+            coaches=coaches,
+            season=season,
+            year=year,
+            gender=gender,
+            athlete_ids=athlete_ids,
+        )
 
     def delete_team(self, session, team_id: int):
         """Removes a specific team from the school's records

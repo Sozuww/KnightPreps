@@ -22,19 +22,20 @@ def test_lookup_team_with_year(db_session):
     results_missing = Team.lookup_team_details(db_session, "Varsity Football", year=2020)
     assert len(results_missing) == 0
 
-def test_team_must_have_roster(db_session):
-    """Test that teams without a roster are filtered out per acceptance criteria."""
-    # Create an empty team with no athletes
+def test_team_without_roster_is_included(db_session):
+    """Test that teams without a roster yet are still returned with an empty roster."""
     empty_team = Team(
         school=db_session.query(School).first(),
         name="Empty Team",
         coaches="No Coach",
         season="Spring",
         year=2026,
-        gender="Coed"
+        gender="Coed",
     )
     db_session.add(empty_team)
     db_session.commit()
 
     results = Team.lookup_team_details(db_session, "Empty Team")
-    assert len(results) == 0
+    assert len(results) == 1
+    assert results[0]["name"] == "Empty Team"
+    assert results[0]["roster"] == []
