@@ -67,6 +67,24 @@ class School(Base):
             athlete_ids=athlete_ids,
         )
 
+    def manages(self, team):
+        """Checks whether a team belongs to this account's school
+
+        The admin and regular accounts of one school are separate rows,
+        so teams are matched by school name and city rather than by ID.
+
+        Args:
+            team (Team): the team to check
+
+        Returns:
+            bool: True if the team belongs to the same school
+        """
+        owner = team.school
+        return (
+            owner.name.strip().lower() == self.name.strip().lower()
+            and owner.city.strip().lower() == self.city.strip().lower()
+        )
+
     def delete_team(self, session, team_id: int):
         """Removes a specific team from the school's records
 
@@ -77,7 +95,29 @@ class School(Base):
         Returns:
             Team: the team that was deleted
         """
-        pass
+        from models.team import Team
+
+        school = session.get(type(self), self.school_id)
+        if school is None:
+            raise ValueError("School account does not exist.")
+
+        # Only program managers/admins can delete teams.
+        if (school.role or "user").lower() != "admin":
+            raise ValueError("Only program managers (admin) can delete a team.")
+
+        team = session.get(Team, team_id)
+        if team is None or not school.manages(team):
+            raise ValueError("Team does not exist.")
+
+        # Remove the team's games and roster links first so nothing points
+        # at a missing team. The athletes themselves are kept.
+        for game in list(team.games):
+            session.delete(game)
+        for link in list(team.athlete_games):
+            session.delete(link)
+        session.delete(team)
+        session.commit()
+        return team
 
     def search_for_player(self, session, athlete_name: str):
         """Returns a specific player and what teams they played for

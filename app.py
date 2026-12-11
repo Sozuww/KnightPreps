@@ -118,6 +118,9 @@ class App:
             else:
                 for athlete in team_data['roster']:
                     print(f"   - {athlete.name} (Grade: {athlete.grade})")
+            print(f"----------------------------------------")
+            # Show the team's upcoming games on its page as well.
+            self.print_schedule(Team.view_schedule(session, team_data['team_id']))
             print(f"========================================")
 
     def print_schedule(self, games):
@@ -351,8 +354,45 @@ class App:
             print(f"Could not add team. Error: {e}")
             return None
 
+    def prompt_delete_team(self, session):
+        """Prompts the user to delete one of the logged-in school's teams
 
-        
+        Args:
+            session (Session): the database session
+
+        Returns:
+            bool: True if a team was deleted
+        """
+        print("\n--- Delete Team ---")
+        try:
+            # Ensure a program manager is logged in before deleting a team.
+            school = getattr(self, "current_school", None)
+            if school is None:
+                raise ValueError("You must be logged in as a program manager.")
+            if (getattr(school, "role", "user") or "user").lower() != "admin":
+                raise ValueError("Access denied: only program managers (admin) can delete a team.")
+
+            team_id = int(input("Team ID: ").strip())
+            team = session.get(Team, team_id)
+            if team is None or not school.manages(team):
+                raise ValueError("Team does not exist.")
+
+            # Deleting cannot be undone, so ask before removing the team.
+            label = f"{team.name} ({team.season} {team.year})"
+            confirm = input(
+                f"Delete {label} along with its {len(team.games)} game(s) and roster? (y/n): "
+            ).strip().lower()
+            if confirm != "y":
+                print("Team was not deleted.")
+                return False
+
+            school.delete_team(session, team_id)
+            print(f"Success! Deleted {label}.")
+            return True
+        except (ValueError, TypeError) as e:
+            print(f"Could not delete team. Error: {e}")
+            return False
+
     def main_menu(self, session):
         """Main application loop."""
         while True:
@@ -369,10 +409,12 @@ class App:
             print("4. Delete game")
             print("5. Enter score")
             print("6. View scores")
-            print("7. Add team")
-            print("8. Exit")
+            print("7. View schedule")
+            print("8. Add team")
+            print("9. Delete team")
+            print("10. Exit")
             
-            choice = input("Select an option (1-8): ").strip()
+            choice = input("Select an option (1-10): ").strip()
             
             if choice == "1":
                 self.prompt_team_lookup(session)
@@ -387,8 +429,12 @@ class App:
             elif choice == "6":
                 self.prompt_view_scores(session)
             elif choice == "7":
-                self.prompt_add_team(session)
+                self.prompt_view_schedule(session)
             elif choice == "8":
+                self.prompt_add_team(session)
+            elif choice == "9":
+                self.prompt_delete_team(session)
+            elif choice == "10":
                 print("Goodbye!")
                 break
             else:

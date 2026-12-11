@@ -32,3 +32,9 @@ def init_db():
     if "time" not in columns:
         with engine.begin() as connection:
             connection.execute(text("ALTER TABLE games ADD COLUMN time VARCHAR"))
+
+    # Databases created before accounts had roles need the column added.
+    columns = [column["name"] for column in inspect(engine).get_columns("schools")]
+    if "role" not in columns:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE schools ADD COLUMN role VARCHAR NOT NULL DEFAULT 'user'"))
